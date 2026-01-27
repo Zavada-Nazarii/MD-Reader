@@ -79,6 +79,13 @@
       padding: 32px;
       box-shadow: 0 40px 120px rgba(10, 10, 30, 0.65);
       backdrop-filter: blur(8px);
+      border: 2px solid transparent;
+      transition: border 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .viewer.drop-ready {
+      border: 2px dashed rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 30px rgba(255, 153, 102, 0.6);
     }
 
     .viewer > *:first-child {
@@ -140,7 +147,7 @@
       <button id="clearButton" type="button" disabled>Очистити</button>
     </div>
     <article id="preview" class="viewer placeholder">
-      Завантажте .md файл, щоб побачити його рендер.
+      Завантажте .md файл або просто перетягніть його у це вікно.
     </article>
   </div>
 
@@ -148,9 +155,10 @@
     const fileInput = document.getElementById("fileInput");
     const preview = document.getElementById("preview");
     const clearButton = document.getElementById("clearButton");
+    const placeholderMessage = "Завантажте .md файл або просто перетягніть його у це вікно.";
 
     function resetViewer() {
-      preview.innerHTML = "Завантажте .md файл, щоб побачити його рендер.";
+      preview.innerHTML = placeholderMessage;
       preview.classList.add("placeholder");
       clearButton.disabled = true;
     }
@@ -167,10 +175,16 @@
       clearButton.disabled = false;
     }
 
-    fileInput.addEventListener("change", (event) => {
-      const file = event.target.files?.[0];
+    function handleFile(file) {
       if (!file) {
         resetViewer();
+        return;
+      }
+      const isMarkdown = file.type === "text/markdown" || /\.(md|markdown)$/i.test(file.name);
+      if (!isMarkdown) {
+        preview.textContent = "Це не схоже на Markdown файл.";
+        preview.classList.remove("placeholder");
+        clearButton.disabled = false;
         return;
       }
       const reader = new FileReader();
@@ -180,11 +194,49 @@
         preview.classList.remove("placeholder");
       };
       reader.readAsText(file, "utf-8");
+    }
+
+    fileInput.addEventListener("change", (event) => {
+      handleFile(event.target.files?.[0]);
     });
 
     clearButton.addEventListener("click", () => {
       fileInput.value = "";
       resetViewer();
+    });
+
+    function isFileDrag(event) {
+      return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    }
+
+    let dragDepth = 0;
+
+    window.addEventListener("dragenter", (event) => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+      dragDepth += 1;
+      preview.classList.add("drop-ready");
+    });
+
+    window.addEventListener("dragover", (event) => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+    });
+
+    window.addEventListener("dragleave", (event) => {
+      if (!isFileDrag(event)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) {
+        preview.classList.remove("drop-ready");
+      }
+    });
+
+    window.addEventListener("drop", (event) => {
+      if (!isFileDrag(event)) return;
+      event.preventDefault();
+      dragDepth = 0;
+      preview.classList.remove("drop-ready");
+      handleFile(event.dataTransfer.files?.[0]);
     });
   </script>
 </body>
